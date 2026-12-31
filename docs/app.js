@@ -55,7 +55,8 @@ const camera = new THREE.PerspectiveCamera(44, 1, 0.1, 400);
 camera.position.set(0, 12.5, 14.5);
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+const mobileViewer = window.matchMedia("(max-width: 720px), (pointer: coarse)").matches;
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, mobileViewer ? 1 : 2));
 renderer.setClearColor(0x002fa7, 0);
 ui.host.appendChild(renderer.domElement);
 
@@ -403,13 +404,38 @@ function resize() {
 }
 
 let lastFrameTs = performance.now();
+let viewerVisible = true;
+let animationReady = false;
+let animationId = 0;
+
+function scheduleAnimation() {
+  if (animationReady && viewerVisible && !document.hidden && !animationId) {
+    animationId = requestAnimationFrame(animate);
+  }
+}
+
+function updateViewerActivity() {
+  if (!viewerVisible || document.hidden) {
+    if (animationId) cancelAnimationFrame(animationId);
+    animationId = 0;
+  } else if (!animationId) {
+    lastFrameTs = performance.now();
+    scheduleAnimation();
+  }
+}
+
+if ("IntersectionObserver" in window) {
+  new IntersectionObserver((entries) => {
+    viewerVisible = entries[0].isIntersecting;
+    updateViewerActivity();
+  }).observe(ui.host);
+}
+document.addEventListener("visibilitychange", updateViewerActivity);
 
 function animate(now) {
-  requestAnimationFrame(animate);
-  if (document.hidden) {
-    lastFrameTs = now;
-    return;
-  }
+  animationId = 0;
+  if (!viewerVisible || document.hidden) return;
+  scheduleAnimation();
   const frameDt = Math.min((now - lastFrameTs) / 1000, 0.05);
   lastFrameTs = now;
 
@@ -459,7 +485,8 @@ async function boot() {
 
     ui.loading.classList.add("hidden");
     resize();
-    requestAnimationFrame(animate);
+    animationReady = true;
+    scheduleAnimation();
   } catch (err) {
     ui.loading.textContent = "FAILED TO LOAD WASM ENGINE: " + err.message;
   }
