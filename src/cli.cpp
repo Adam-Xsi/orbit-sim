@@ -204,6 +204,34 @@ int run_benchmark() {
 
 }  // namespace
 
+#include <charconv>
+#include <cmath>
+#include <string_view>
+#include <type_traits>
+
+namespace {
+template <typename T>
+T parse_cli_number(const char* flag, const char* value, bool positive = false) {
+    std::string_view s(value);
+    T result{};
+    auto [end, ec] = std::from_chars(s.data(), s.data() + s.size(), result);
+    bool valid = !s.empty() && ec == std::errc{} && end == s.data() + s.size();
+    if (valid) {
+        if constexpr (std::is_floating_point_v<T>) {
+            valid = std::isfinite(result);
+        }
+        valid = valid && (positive ? result > T{} : result >= T{});
+    }
+    if (!valid) {
+        std::cerr << "Invalid value for " << flag << ": " << value
+                  << (positive ? " (expected a finite number greater than 0)" : " (expected a finite nonnegative number)")
+                  << "\n";
+        std::exit(2);
+    }
+    return result;
+}
+}
+
 int main(int argc, char** argv) {
     std::string scenario = "leo";
     Integrator method = Integrator::Yoshida4;
@@ -222,11 +250,11 @@ int main(int argc, char** argv) {
         } else if (arg == "--integrator" && i + 1 < argc) {
             method = parse_integrator(argv[++i]);
         } else if (arg == "--dt" && i + 1 < argc) {
-            dt = std::stod(argv[++i]);
+            dt = parse_cli_number<double>("--dt", argv[++i], true);
         } else if (arg == "--duration" && i + 1 < argc) {
-            duration = std::stod(argv[++i]);
+            duration = parse_cli_number<double>("--duration", argv[++i], true);
         } else if (arg == "--stride" && i + 1 < argc) {
-            stride = static_cast<std::size_t>(std::stoull(argv[++i]));
+            stride = parse_cli_number<std::size_t>("--stride", argv[++i]);
         } else if (arg == "--out" && i + 1 < argc) {
             out_path = argv[++i];
         } else {
