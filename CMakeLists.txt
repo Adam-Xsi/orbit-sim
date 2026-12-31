@@ -33,6 +33,9 @@ if(ORBIT_SIM_SANITIZERS)
     endif()
 endif()
 
+add_executable(orbit_sim_cli src/cli.cpp)
+target_link_libraries(orbit_sim_cli PRIVATE orbit_sim)
+
 if(ORBIT_SIM_BUILD_TESTS)
     enable_testing()
     add_executable(orbit_sim_tests tests/test_orbit_sim.cpp)
