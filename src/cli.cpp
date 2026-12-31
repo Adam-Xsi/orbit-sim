@@ -1,8 +1,11 @@
+#include <cctype>
+#include <cerrno>
 #include <cmath>
 #include <cstdlib>
 #include <fstream>
 #include <iomanip>
 #include <iostream>
+#include <limits>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -24,6 +27,53 @@ void print_usage() {
         << "                [--integrator <rk4|verlet|yoshida4>]\n"
         << "                [--dt <seconds>] [--duration <seconds>]\n"
         << "                [--stride <steps>] [--out <file.csv>]\n";
+}
+
+
+[[noreturn]] void fail(const std::string& message) {
+    std::cerr << "Error: " << message << "\n";
+    std::exit(2);
+}
+
+// The whole string must be a finite number, no leading spaces or trailing characters.
+double parse_number(std::string_view flag, const char* value) {
+    const std::string text(value);
+    char* end = nullptr;
+    errno = 0;
+    double out = 0.0;
+    if (!text.empty() && !std::isspace(static_cast<unsigned char>(text[0]))) {
+        out = std::strtod(text.c_str(), &end);
+    }
+    if (text.empty() || end != text.c_str() + text.size() || errno == ERANGE || !std::isfinite(out)) {
+        fail("invalid value for " + std::string(flag) + ": \"" + text + "\" (expected a finite number)");
+    }
+    return out;
+}
+
+double parse_positive(std::string_view flag, const char* value) {
+    const double out = parse_number(flag, value);
+    if (out <= 0.0) {
+        fail(std::string(flag) + " must be greater than 0, got \"" + value + "\"");
+    }
+    return out;
+}
+
+std::size_t parse_stride(const char* value) {
+    const std::string text(value);
+    char* end = nullptr;
+    errno = 0;
+    unsigned long long out = 0;
+    if (!text.empty() && std::isdigit(static_cast<unsigned char>(text[0]))) {
+        out = std::strtoull(text.c_str(), &end, 10);
+    }
+    if (text.empty() || end != text.c_str() + text.size() || errno == ERANGE ||
+        out > std::numeric_limits<std::size_t>::max()) {
+        fail("invalid value for --stride: \"" + text + "\" (expected a positive integer)");
+    }
+    if (out == 0) {
+        fail("--stride must be greater than 0, got \"" + text + "\"");
+    }
+    return static_cast<std::size_t>(out);
 }
 
 Integrator parse_integrator(std::string_view name) {
@@ -222,11 +272,11 @@ int main(int argc, char** argv) {
         } else if (arg == "--integrator" && i + 1 < argc) {
             method = parse_integrator(argv[++i]);
         } else if (arg == "--dt" && i + 1 < argc) {
-            dt = std::stod(argv[++i]);
+            dt = parse_positive("--dt", argv[++i]);
         } else if (arg == "--duration" && i + 1 < argc) {
-            duration = std::stod(argv[++i]);
+            duration = parse_positive("--duration", argv[++i]);
         } else if (arg == "--stride" && i + 1 < argc) {
-            stride = static_cast<std::size_t>(std::stoull(argv[++i]));
+            stride = parse_stride(argv[++i]);
         } else if (arg == "--out" && i + 1 < argc) {
             out_path = argv[++i];
         } else {

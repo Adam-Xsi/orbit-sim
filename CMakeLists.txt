@@ -41,4 +41,10 @@ if(ORBIT_SIM_BUILD_TESTS)
     add_executable(orbit_sim_tests tests/test_orbit_sim.cpp)
     target_link_libraries(orbit_sim_tests PRIVATE orbit_sim)
     add_test(NAME orbit_sim_tests COMMAND orbit_sim_tests)
+    add_test(
+        NAME orbit_sim_cli_validation
+        COMMAND ${CMAKE_COMMAND}
+            -DCLI=$<TARGET_FILE:orbit_sim_cli>
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_cli.cmake
+    )
 endif()

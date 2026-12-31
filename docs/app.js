@@ -406,6 +406,10 @@ let lastFrameTs = performance.now();
 
 function animate(now) {
   requestAnimationFrame(animate);
+  if (document.hidden) {
+    lastFrameTs = now;
+    return;
+  }
   const frameDt = Math.min((now - lastFrameTs) / 1000, 0.05);
   lastFrameTs = now;
 
