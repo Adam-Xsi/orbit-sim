@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>orbit-sim - C++20 Orbital Mechanics &amp; N-Body Viewer</title>
+  <meta name="description" content="C++20 orbital mechanics and N-body simulation engine compiled to WebAssembly with symplectic integrators and interactive 3D blueprint viewer.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500;600&family=Geist:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <span class="brand-name">玄武</span>
+        <span class="brand-sep" aria-hidden="true">/</span>
+        <h1 class="brand-title">ORBIT-SIM</h1>
+        <span class="pill">C++20 · WASM</span>
+      </div>
+      <div class="topbar-right">
+        <span class="meta-tag">TRUE SI PHYSICS · DISPLAY SCALE</span>
+        <a class="repo-link" href="https://github.com/Adam-Xsi/orbit-sim" target="_blank" rel="noopener">GITHUB</a>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <section class="viewport-frame" aria-label="Interactive 3D orbital simulation">
+        <div id="canvas-host" class="canvas-host"></div>
+        <div id="labels-layer" class="labels-layer" aria-hidden="true"></div>
+        <div class="corner-hud top-left-hud">
+          <span id="scenario-badge" class="mono-label">SCENARIO 01 · LEO + HOHMANN</span>
+          <span id="integrator-badge" class="mono-sub">INTEGRATOR: YOSHIDA 4 (SYMPLECTIC)</span>
+        </div>
+        <div class="corner-hud bottom-left-hud">
+          <span id="motion-notice" class="mono-sub">DRAG TO ORBIT · SCROLL TO ZOOM · SPACE TO PAUSE</span>
+        </div>
+        <div id="loading-overlay" class="loading-overlay" role="status">
+          <span>LOADING C++20 WASM ENGINE...</span>
+        </div>
+      </section>
+
+      <aside class="hud-panel" aria-label="Simulation telemetry and controls">
+        <section class="panel-block">
+          <h2 class="section-label">TELEMETRY</h2>
+          <dl class="readout-grid">
+            <div class="readout-cell">
+              <dt id="alt-label">SAT ALTITUDE</dt>
+              <dd id="val-alt">500.0 km</dd>
+            </div>
+            <div class="readout-cell">
+              <dt id="speed-label">SAT SPEED</dt>
+              <dd id="val-speed">7.613 km/s</dd>
+            </div>
+            <div class="readout-cell">
+              <dt>ENERGY DRIFT</dt>
+              <dd id="val-de">+0.00e+00</dd>
+            </div>
+            <div class="readout-cell">
+              <dt>ANG. MOMENTUM</dt>
+              <dd id="val-dl">+0.00e+00</dd>
+            </div>
+            <div class="readout-cell">
+              <dt>SIM TIME</dt>
+              <dd id="val-time">00:00:00</dd>
+            </div>
+            <div class="readout-cell">
+              <dt>PHASE</dt>
+              <dd id="val-phase">LEO 500 KM</dd>
+            </div>
+          </dl>
+        </section>
+
+        <section class="panel-block" id="maneuver-block">
+          <h2 class="section-label">HOHMANN TRANSFER</h2>
+          <button id="btn-hohmann" type="button" class="btn-primary">
+            TRIGGER LEO -> GEO BURN
+          </button>
+          <p id="hohmann-info" class="mono-note">
+            dv1 = 2,369.8 m/s · dv2 = 1,446.3 m/s · T = 5.31 h
+          </p>
+        </section>
+
+        <section class="panel-block">
+          <h2 class="section-label">SCENARIO</h2>
+          <div class="btn-group" role="group" aria-label="Select scenario">
+            <button type="button" class="btn-seg active" data-scenario="0">LEO + HOHMANN</button>
+            <button type="button" class="btn-seg" data-scenario="1">EARTH-MOON</button>
+            <button type="button" class="btn-seg" data-scenario="2">INNER SOLAR</button>
+          </div>
+        </section>
+
+        <section class="panel-block">
+          <h2 class="section-label">INTEGRATOR</h2>
+          <div class="btn-group" role="group" aria-label="Select numerical integrator">
+            <button type="button" class="btn-seg active" data-integrator="0">YOSHIDA 4</button>
+            <button type="button" class="btn-seg" data-integrator="1">VERLET</button>
+            <button type="button" class="btn-seg" data-integrator="2">RK4</button>
+          </div>
+        </section>
+
+        <section class="panel-block">
+          <h2 class="section-label">PLAYBACK</h2>
+          <div class="playback-row">
+            <button id="btn-pause" type="button" class="btn-outline" aria-pressed="false">PAUSE</button>
+            <button id="btn-reset" type="button" class="btn-outline">RESET</button>
+          </div>
+          <label class="slider-row" for="speed-slider">
+            <span class="mono-sub">TIME WARP</span>
+            <span id="speed-value" class="mono-val">240x</span>
+          </label>
+          <input id="speed-slider" type="range" min="1" max="100" value="48" aria-label="Simulation time warp">
+        </section>
+      </aside>
+    </main>
+
+    <footer class="footer">
+      <div class="footer-sig">玄武 · AI/SI &amp; modeling engineer</div>
+      <div class="footer-meta">DEPENDENCY-FREE C++20 CORE · THREE.JS · MIT LICENSE</div>
+    </footer>
+  </div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
